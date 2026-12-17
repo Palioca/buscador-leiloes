@@ -77,10 +77,10 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
     <div class="linha">
       <span class="local">Distância máxima:</span>
       <select id="raio">
-        <option value="25">25 km</option><option value="50">50 km</option><option value="100" selected>100 km</option>
+        <option value="cidade">Só a minha cidade</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option>
         <option value="200">200 km</option><option value="400">400 km</option><option value="800">800 km</option><option value="0">Qualquer</option>
       </select>
-      <label class="local"><input type="checkbox" id="semLocal"> incluir lotes do meu estado sem cidade identificada</label>
+      <label class="local"><input type="checkbox" id="semLocal"> mostrar também lotes do meu estado que não dizem a cidade (vão para o fim da lista)</label>
     </div>
   </section>
 
@@ -129,14 +129,18 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
 
 <script>
 const $ = id => document.getElementById(id);
-const CATS = [['Carro','Veículos'],['Moto','Veículos'],['Caminhão','Veículos'],['Ônibus / Van','Veículos'],['Embarcação','Veículos'],
+const CATS = [['Todos os veículos','Veículos'],['Carro','Veículos'],['Moto','Veículos'],['Caminhão','Veículos'],['Ônibus / Van','Veículos'],['Embarcação','Veículos'],
   ['Outros veículos','Veículos'],['Máquinas / Agrícola','Máquinas e equipamentos'],['Imóveis','Imóveis'],['Outros','Outros']];
 const SITS = [['aberto','Aberto agora'],['proximo','Leilão marcado'],['indefinido','Sem data']];
 const SIT_NOME = {aberto:'Aberto agora', proximo:'Marcado', indefinido:'Sem data'};
 let DADOS = [], CIDADES = {}, PAGINA = 60, resultado = [];
-let st = Object.assign({cats:['Carro','Moto','Caminhão','Ônibus / Van','Outros veículos'], sits:['aberto','proximo','indefinido'],
-  lat:null, lon:null, uf:null, nomeLocal:'', raio:'100', semLocal:true, ordem:'nota', w:{}}, JSON.parse(localStorage.getItem('leiloes') || '{}'));
-const salvar = () => localStorage.setItem('leiloes', JSON.stringify(st));
+const CHAVE = 'leiloes_v2';
+let st = Object.assign({cats:[], sits:['aberto','proximo','indefinido'],
+  lat:null, lon:null, uf:null, cidade:null, nomeLocal:'', raio:'50', semLocal:false, ordem:'nota', w:{}}, JSON.parse(localStorage.getItem(CHAVE) || '{}'));
+const salvar = () => localStorage.setItem(CHAVE, JSON.stringify(st));
+// nenhum tipo escolhido = todos os veículos
+const catsAtivas = () => st.cats.length ? st.cats : CATS.filter(c => c[1] === 'Veículos' && c[0] !== 'Todos os veículos').map(c => c[0]);
+const chipOn = c => c === 'Todos os veículos' ? !st.cats.length : st.cats.includes(c);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl = v => v == null ? '' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits: v < 1000 ? 2 : 0, maximumFractionDigits: v < 1000 ? 2 : 0});
@@ -154,11 +158,14 @@ const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
 function dias(iso) { return iso ? Math.round((new Date(iso + 'T00:00:00') - hoje) / 864e5) : null; }
 
 function montarFiltros() {
-  $('cats').innerHTML = CATS.map(([c]) => `<button class="chip ${st.cats.includes(c) ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  desenharChips();
   $('sits').innerHTML = SITS.map(([s, n]) => `<button class="chip ${st.sits.includes(s) ? 'on' : ''}" data-s="${s}">${n}</button>`).join('');
   $('raio').value = st.raio; $('semLocal').checked = st.semLocal; $('ordem').value = st.ordem;
   for (const k of ['wDist', 'wDesc', 'wPreco', 'wData', 'wAno']) if (st.w[k] != null) $(k).value = st.w[k];
   mostrarLocal();
+}
+function desenharChips() {
+  $('cats').innerHTML = CATS.map(([c]) => `<button class="chip ${chipOn(c) ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
 }
 function mostrarLocal() {
   $('ondeEstou').innerHTML = st.lat == null ? 'Nenhum local escolhido: a distância não entra na nota.'
@@ -168,19 +175,21 @@ function mostrarLocal() {
 function filtrar() {
   const q = semAc($('q').value).split(/\s+/).filter(Boolean);
   const pmax = parseFloat($('pmax').value) || null, anoMin = parseInt($('anoMin').value) || null;
-  const raio = parseFloat(st.raio) || 0, temLocal = st.lat != null;
+  const soCidade = st.raio === 'cidade', raio = soCidade ? 0 : parseFloat(st.raio) || 0, temLocal = st.lat != null;
+  const cats = catsAtivas(), cidadeSA = semAc(st.cidade);
   const w = {d: +$('wDist').value, x: +$('wDesc').value, p: +$('wPreco').value, t: +$('wData').value, a: +$('wAno').value};
   if (!temLocal) w.d = 0;
   let out = [];
   for (const l of DADOS) {
     if (!st.sits.includes(l.st)) continue;
-    if (!st.cats.includes(catDe(l))) continue;
+    if (!cats.includes(catDe(l))) continue;
     if (pmax && l.p && l.p > pmax) continue;
     if (anoMin && l.ano && l.ano < anoMin) continue;
     if (q.length) { const t = semAc(l.t + ' ' + l.r + ' ' + (l.m || '')); if (!q.every(p => t.includes(p))) continue; }
     l._km = temLocal && l.ll ? km(st.lat, st.lon, l.ll[0], l.ll[1]) : null;
     if (temLocal) {
       if (l._km == null) { if (!st.semLocal || !st.uf || l.uf !== st.uf) continue; }
+      else if (soCidade) { if (!st.cidade || l.uf !== st.uf || semAc(l.m) !== cidadeSA) continue; }
       else if (raio && l._km > raio) continue;
     }
     out.push(l);
@@ -188,7 +197,7 @@ function filtrar() {
   // preço relativo: posição do lote entre os preços do resultado
   const precos = out.filter(l => l.p).map(l => l.p).sort((a, b) => a - b);
   const pos = v => { let lo = 0, hi = precos.length; while (lo < hi) { const m = (lo + hi) >> 1; precos[m] < v ? lo = m + 1 : hi = m; } return lo; };
-  const raioRef = raio || 500, soma = (w.d + w.x + w.p + w.t + w.a) || 1;
+  const raioRef = soCidade ? 30 : raio || 500, soma = (w.d + w.x + w.p + w.t + w.a) || 1;
   for (const l of out) {
     const sDist = l._km == null ? (temLocal && l.uf === st.uf ? 0.35 : 0.2) : Math.max(0, 1 - l._km / raioRef);
     const sDesc = l.d == null ? 0.25 : Math.min(l.d, 60) / 60;
@@ -213,7 +222,8 @@ function filtrar() {
     data: (a, b) => (a.st === 'aberto' ? '0' : a.dt || '9') < (b.st === 'aberto' ? '0' : b.dt || '9') ? -1 : 1,
     ano: (a, b) => (b.ano ?? 0) - (a.ano ?? 0),
   }[st.ordem];
-  out.sort(ord);
+  // lotes sem cidade conhecida sempre depois dos que têm distância
+  out.sort(temLocal ? (a, b) => (a._km == null) - (b._km == null) || ord(a, b) : ord);
   resultado = out; PAGINA = 60; desenhar();
 }
 
@@ -248,7 +258,12 @@ function desenhar() {
 }
 
 let tmr; const refiltrar = () => { clearTimeout(tmr); tmr = setTimeout(() => { salvar(); filtrar(); }, 150); };
-$('cats').onclick = e => { const c = e.target.dataset.c; if (!c) return; st.cats = st.cats.includes(c) ? st.cats.filter(x => x !== c) : [...st.cats, c]; e.target.classList.toggle('on'); refiltrar(); };
+$('cats').onclick = e => {
+  const c = e.target.dataset.c; if (!c) return;
+  if (c === 'Todos os veículos') st.cats = [];
+  else st.cats = st.cats.includes(c) ? st.cats.filter(x => x !== c) : [...st.cats, c];
+  desenharChips(); refiltrar();
+};
 $('sits').onclick = e => { const s = e.target.dataset.s; if (!s) return; st.sits = st.sits.includes(s) ? st.sits.filter(x => x !== s) : [...st.sits, s]; e.target.classList.toggle('on'); refiltrar(); };
 for (const id of ['q', 'pmax', 'anoMin']) $(id).oninput = refiltrar;
 for (const id of ['wDist', 'wDesc', 'wPreco', 'wData', 'wAno']) $(id).oninput = () => { st.w[id] = +$(id).value; refiltrar(); };
@@ -262,7 +277,7 @@ $('gps').onclick = () => {
   navigator.geolocation.getCurrentPosition(p => {
     st.lat = p.coords.latitude; st.lon = p.coords.longitude;
     let melhor = null, dm = 1e9;  // cidade mais próxima: nome e estado
-    for (const [uf, l] of Object.entries(CIDADES)) for (const [n, la, lo] of l) { const d = km(st.lat, st.lon, la, lo); if (d < dm) { dm = d; melhor = n + '/' + uf; st.uf = uf; } }
+    for (const [uf, l] of Object.entries(CIDADES)) for (const [n, la, lo] of l) { const d = km(st.lat, st.lon, la, lo); if (d < dm) { dm = d; melhor = n + '/' + uf; st.uf = uf; st.cidade = n; } }
     st.nomeLocal = 'sua localização (perto de ' + melhor + ')'; mostrarLocal(); refiltrar();
   }, () => { $('ondeEstou').textContent = 'Não consegui sua localização. Escolha a cidade na lista.'; }, {timeout: 15000});
 };
@@ -273,7 +288,7 @@ $('uf').onchange = () => {
 };
 $('cidade').onchange = () => {
   const x = (CIDADES[$('uf').value] || [])[$('cidade').value]; if (!x) return;
-  st.lat = x[1]; st.lon = x[2]; st.uf = $('uf').value; st.nomeLocal = x[0] + '/' + $('uf').value; mostrarLocal(); refiltrar();
+  st.lat = x[1]; st.lon = x[2]; st.uf = $('uf').value; st.cidade = x[0]; st.nomeLocal = x[0] + '/' + $('uf').value; mostrarLocal(); refiltrar();
 };
 
 Promise.all([fetch('lotes.json').then(r => r.json()), fetch('cidades.json').then(r => r.json())]).then(([d, c]) => {
