@@ -8,6 +8,7 @@
 <style>
 :root{--bg:#0f1218;--card:#171b23;--card2:#1e2430;--ink:#e8ebf1;--muted:#8d96a8;--line:#2a3140;--acc:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 header{padding:18px 16px 8px;max-width:1280px;margin:auto}
 h1{margin:0;font-size:22px}
@@ -20,12 +21,22 @@ main{max-width:1280px;margin:auto;padding:0 16px 40px}
 button,select,input{font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 11px}
 button{cursor:pointer}
 button.prim{background:var(--acc);border-color:var(--acc);font-weight:600}
+select{min-width:150px}
 input[type=search]{flex:1;min-width:200px}
 input[type=number]{width:130px}
 .chip{border-radius:999px;padding:6px 12px;font-size:14px;user-select:none}
 .chip.on{background:var(--acc);border-color:var(--acc)}
 .local{font-size:14px;color:var(--muted)}
 .local b{color:var(--ink)}
+.campo{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.ou{color:var(--muted);font-size:14px;padding:0 4px;align-self:flex-end;margin-bottom:9px}
+.buscarBox{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+#buscar{font-size:17px;padding:12px 30px;border-radius:12px}
+#buscar.pendente{box-shadow:0 0 0 3px rgba(59,130,246,.45)}
+#pendente{font-size:13px;color:var(--warn)}
+#limpar{background:none}
+.mostrando{font-size:14px;color:var(--muted);margin-top:4px}
+.mostrando b{color:var(--ink)}
 label.peso{display:flex;flex-direction:column;font-size:13px;color:var(--muted);min-width:150px;flex:1}
 label.peso input{padding:0;accent-color:var(--acc)}
 details summary{cursor:pointer;color:var(--muted);font-size:14px}
@@ -64,23 +75,23 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
 </header>
 <main>
   <section class="painel">
-    <h2>1. Onde você está</h2>
+    <h2>1. Onde procurar</h2>
     <div class="linha">
-      <button class="prim" id="gps">📍 Usar minha localização</button>
-      <span class="local">ou escolha:</span>
-      <select id="uf"><option value="">UF</option></select>
-      <select id="cidade" disabled><option value="">Cidade</option></select>
+      <label class="campo">Estado
+        <select id="uf"><option value="">Brasil inteiro</option></select></label>
+      <label class="campo">Cidade (opcional)
+        <select id="cidade" disabled><option value="">Todas as cidades</option></select></label>
+      <span class="ou">ou</span>
+      <button id="gps" style="align-self:flex-end">📍 Usar minha localização</button>
     </div>
-    <div class="linha">
-      <span class="local" id="ondeEstou">Nenhum local escolhido: a distância não entra na nota.</span>
-    </div>
-    <div class="linha">
-      <span class="local">Distância máxima:</span>
-      <select id="raio">
-        <option value="cidade">Só a minha cidade</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option>
-        <option value="200">200 km</option><option value="400">400 km</option><option value="800">800 km</option><option value="0">Qualquer</option>
-      </select>
-      <label class="local"><input type="checkbox" id="semLocal"> mostrar também lotes do meu estado que não dizem a cidade (vão para o fim da lista)</label>
+    <div class="linha" id="linhaRaio" hidden>
+      <label class="campo">Distância a partir da cidade
+        <select id="raio">
+          <option value="cidade">Só esta cidade</option><option value="25">Até 25 km</option><option value="50">Até 50 km</option>
+          <option value="100">Até 100 km</option><option value="200">Até 200 km</option><option value="400">Até 400 km</option>
+        </select></label>
+      <label class="local" style="align-self:flex-end;margin-bottom:9px"><input type="checkbox" id="semLocal">
+        incluir também lotes do estado que não informam a cidade (aparecem no fim)</label>
     </div>
   </section>
 
@@ -88,15 +99,21 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
     <h2>2. O que você procura</h2>
     <div class="linha" id="cats"></div>
     <div class="linha">
-      <input type="search" id="q" placeholder="Buscar: hilux, cg 160, caminhão baú…">
+      <input type="search" id="q" placeholder="Palavra-chave (opcional): hilux, cg 160, caminhão baú…">
       <input type="number" id="pmax" placeholder="Preço máx. R$" min="0" step="1000">
       <input type="number" id="anoMin" placeholder="Ano mín." min="1960" max="2030">
     </div>
     <div class="linha" id="sits"></div>
   </section>
 
+  <div class="buscarBox">
+    <button class="prim" id="buscar">🔍 Buscar</button>
+    <button id="limpar">Limpar filtros</button>
+    <span id="pendente" hidden>Você mudou os filtros: aperte Buscar para ver os resultados.</span>
+  </div>
+
   <section class="painel">
-    <h2>3. O que pesa mais na sua decisão</h2>
+    <h2>3. O que pesa mais na sua decisão (muda a ordem na hora)</h2>
     <div class="linha">
       <label class="peso">Perto de mim <input type="range" id="wDist" min="0" max="5" value="4"></label>
       <label class="peso">Desconto sobre a avaliação <input type="range" id="wDesc" min="0" max="5" value="3"></label>
@@ -106,7 +123,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
     </div>
     <details style="margin-top:10px"><summary>Como a nota é calculada</summary>
       <p class="local">Cada lote ganha de 0 a 100. Cada critério vale de 0 a 1 e é somado com o peso que você escolheu acima:
-      <b>perto</b> (0 km = 1, no limite da distância = 0), <b>desconto</b> (quanto o lance está abaixo da avaliação; 60% ou mais = 1),
+      <b>perto</b> (só quando há cidade ou localização escolhida: 0 km = 1, no limite da distância = 0), <b>desconto</b> (quanto o lance está abaixo da avaliação; 60% ou mais = 1),
       <b>preço</b> (mais barato dentro dos resultados = 1), <b>data</b> (aberto agora ou nos próximos dias = 1), <b>ano</b> (2024+ = 1, 2000 ou antes = 0).
       Quando o anúncio não informa um dado, aquele critério conta como médio-baixo.</p>
     </details>
@@ -115,7 +132,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
   <div class="aviso">As informações são lidas automaticamente dos sites dos leiloeiros e podem ter erros. <b>Sempre confira edital, débitos e situação no site</b> antes de dar lance.</div>
 
   <div class="barra">
-    <span class="n" id="contagem"></span>
+    <div><div class="n" id="contagem"></div><div class="mostrando" id="mostrando"></div></div>
     <label class="local">Ordenar por
       <select id="ordem">
         <option value="nota">Melhor opção (nota)</option><option value="dist">Mais perto</option>
@@ -133,14 +150,15 @@ const CATS = [['Todos os veículos','Veículos'],['Carro','Veículos'],['Moto','
   ['Outros veículos','Veículos'],['Máquinas / Agrícola','Máquinas e equipamentos'],['Imóveis','Imóveis'],['Outros','Outros']];
 const SITS = [['aberto','Aberto agora'],['proximo','Leilão marcado'],['indefinido','Sem data']];
 const SIT_NOME = {aberto:'Aberto agora', proximo:'Marcado', indefinido:'Sem data'};
+const CHAVE = 'leiloes_v3';
+const PADRAO = {uf:'', cidade:'', gps:null, raio:'50', semLocal:false, cats:[], sits:['aberto','proximo','indefinido'], q:'', pmax:'', anoMin:''};
 let DADOS = [], CIDADES = {}, PAGINA = 60, resultado = [];
-const CHAVE = 'leiloes_v2';
-let st = Object.assign({cats:[], sits:['aberto','proximo','indefinido'],
-  lat:null, lon:null, uf:null, cidade:null, nomeLocal:'', raio:'50', semLocal:false, ordem:'nota', w:{}}, JSON.parse(localStorage.getItem(CHAVE) || '{}'));
-const salvar = () => localStorage.setItem(CHAVE, JSON.stringify(st));
-// nenhum tipo escolhido = todos os veículos
-const catsAtivas = () => st.cats.length ? st.cats : CATS.filter(c => c[1] === 'Veículos' && c[0] !== 'Todos os veículos').map(c => c[0]);
-const chipOn = c => c === 'Todos os veículos' ? !st.cats.length : st.cats.includes(c);
+// "busca" = filtros aplicados (só mudam quando aperta Buscar); "form" = o que está marcado na tela
+let salvo = JSON.parse(localStorage.getItem(CHAVE) || '{}');
+let busca = Object.assign({}, PADRAO, salvo.busca || {});
+let form = {cats: [...busca.cats], sits: [...busca.sits], gps: busca.gps};
+let pref = Object.assign({ordem:'nota', w:{}}, salvo.pref || {});
+const salvar = () => localStorage.setItem(CHAVE, JSON.stringify({busca, pref}));
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl = v => v == null ? '' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits: v < 1000 ? 2 : 0, maximumFractionDigits: v < 1000 ? 2 : 0});
@@ -154,52 +172,76 @@ function catDe(l) {
   if (l.g === 'Máquinas e equipamentos') return 'Máquinas / Agrícola';
   return l.g;
 }
+const TODOS_VEIC = CATS.filter(c => c[1] === 'Veículos' && c[0] !== 'Todos os veículos').map(c => c[0]);
 const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
 function dias(iso) { return iso ? Math.round((new Date(iso + 'T00:00:00') - hoje) / 864e5) : null; }
 
-function montarFiltros() {
-  desenharChips();
-  $('sits').innerHTML = SITS.map(([s, n]) => `<button class="chip ${st.sits.includes(s) ? 'on' : ''}" data-s="${s}">${n}</button>`).join('');
-  $('raio').value = st.raio; $('semLocal').checked = st.semLocal; $('ordem').value = st.ordem;
-  for (const k of ['wDist', 'wDesc', 'wPreco', 'wData', 'wAno']) if (st.w[k] != null) $(k).value = st.w[k];
-  mostrarLocal();
-}
+// ------------------------------------------------------------------ formulário
 function desenharChips() {
-  $('cats').innerHTML = CATS.map(([c]) => `<button class="chip ${chipOn(c) ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  const on = c => c === 'Todos os veículos' ? !form.cats.length : form.cats.includes(c);
+  $('cats').innerHTML = CATS.map(([c]) => `<button class="chip ${on(c) ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $('sits').innerHTML = SITS.map(([s, n]) => `<button class="chip ${form.sits.includes(s) ? 'on' : ''}" data-s="${s}">${n}</button>`).join('');
 }
-function mostrarLocal() {
-  $('ondeEstou').innerHTML = st.lat == null ? 'Nenhum local escolhido: a distância não entra na nota.'
-    : `Calculando distâncias a partir de <b>${esc(st.nomeLocal)}</b>.`;
+function preencherCidades(uf, nome) {
+  const c = $('cidade');
+  c.innerHTML = '<option value="">Todas as cidades</option>' + (CIDADES[uf] || []).map(x => `<option>${esc(x[0])}</option>`).join('');
+  c.disabled = !uf;
+  c.value = nome || '';
+}
+function atualizarRaio() { $('linhaRaio').hidden = !($('cidade').value || form.gps); }
+function mudou() { $('pendente').hidden = false; $('buscar').classList.add('pendente'); atualizarRaio(); }
+function formParaTela(b) {
+  $('uf').value = b.uf; preencherCidades(b.uf, b.cidade);
+  $('raio').value = b.raio; $('semLocal').checked = b.semLocal;
+  $('q').value = b.q; $('pmax').value = b.pmax; $('anoMin').value = b.anoMin;
+  form = {cats: [...b.cats], sits: [...b.sits], gps: b.gps};
+  desenharChips(); atualizarRaio();
+}
+function buscar() {
+  busca = {uf: $('uf').value, cidade: $('cidade').value, gps: form.gps, raio: $('raio').value, semLocal: $('semLocal').checked,
+           cats: [...form.cats], sits: [...form.sits], q: $('q').value.trim(), pmax: $('pmax').value, anoMin: $('anoMin').value};
+  $('pendente').hidden = true; $('buscar').classList.remove('pendente');
+  salvar(); filtrar();
+  $('contagem').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
+// ------------------------------------------------------------------ busca
+function pontoReferencia() {
+  if (busca.gps) return busca.gps;
+  if (busca.uf && busca.cidade) {
+    const x = (CIDADES[busca.uf] || []).find(c => c[0] === busca.cidade);
+    if (x) return {lat: x[1], lon: x[2]};
+  }
+  return null;
+}
 function filtrar() {
-  const q = semAc($('q').value).split(/\s+/).filter(Boolean);
-  const pmax = parseFloat($('pmax').value) || null, anoMin = parseInt($('anoMin').value) || null;
-  const soCidade = st.raio === 'cidade', raio = soCidade ? 0 : parseFloat(st.raio) || 0, temLocal = st.lat != null;
-  const cats = catsAtivas(), cidadeSA = semAc(st.cidade);
+  const b = busca, ref = pontoReferencia();
+  const q = semAc(b.q).split(/\s+/).filter(Boolean);
+  const pmax = parseFloat(b.pmax) || null, anoMin = parseInt(b.anoMin) || null;
+  const soCidade = b.raio === 'cidade' && b.cidade && !b.gps, raio = soCidade ? 0 : parseFloat(b.raio) || 50;
+  const cats = b.cats.length ? b.cats : TODOS_VEIC, cidadeSA = semAc(b.cidade);
   const w = {d: +$('wDist').value, x: +$('wDesc').value, p: +$('wPreco').value, t: +$('wData').value, a: +$('wAno').value};
-  if (!temLocal) w.d = 0;
+  if (!ref) w.d = 0;
   let out = [];
   for (const l of DADOS) {
-    if (!st.sits.includes(l.st)) continue;
+    if (!b.sits.includes(l.st)) continue;
     if (!cats.includes(catDe(l))) continue;
     if (pmax && l.p && l.p > pmax) continue;
     if (anoMin && l.ano && l.ano < anoMin) continue;
     if (q.length) { const t = semAc(l.t + ' ' + l.r + ' ' + (l.m || '')); if (!q.every(p => t.includes(p))) continue; }
-    l._km = temLocal && l.ll ? km(st.lat, st.lon, l.ll[0], l.ll[1]) : null;
-    if (temLocal) {
-      if (l._km == null) { if (!st.semLocal || !st.uf || l.uf !== st.uf) continue; }
-      else if (soCidade) { if (!st.cidade || l.uf !== st.uf || semAc(l.m) !== cidadeSA) continue; }
-      else if (raio && l._km > raio) continue;
-    }
+    l._km = ref && l.ll ? km(ref.lat, ref.lon, l.ll[0], l.ll[1]) : null;
+    if (ref) {                                   // cidade ou GPS escolhidos: filtra por distância
+      if (l._km == null) { if (!b.semLocal || l.uf !== b.uf) continue; }
+      else if (soCidade) { if (l.uf !== b.uf || semAc(l.m) !== cidadeSA) continue; }
+      else if (l._km > raio) continue;
+    } else if (b.uf && l.uf !== b.uf) continue;  // só estado: tudo do estado, todas as cidades
     out.push(l);
   }
-  // preço relativo: posição do lote entre os preços do resultado
   const precos = out.filter(l => l.p).map(l => l.p).sort((a, b) => a - b);
   const pos = v => { let lo = 0, hi = precos.length; while (lo < hi) { const m = (lo + hi) >> 1; precos[m] < v ? lo = m + 1 : hi = m; } return lo; };
-  const raioRef = soCidade ? 30 : raio || 500, soma = (w.d + w.x + w.p + w.t + w.a) || 1;
+  const raioRef = soCidade ? 30 : raio, soma = (w.d + w.x + w.p + w.t + w.a) || 1;
   for (const l of out) {
-    const sDist = l._km == null ? (temLocal && l.uf === st.uf ? 0.35 : 0.2) : Math.max(0, 1 - l._km / raioRef);
+    const sDist = l._km == null ? 0.2 : Math.max(0, 1 - l._km / raioRef);
     const sDesc = l.d == null ? 0.25 : Math.min(l.d, 60) / 60;
     const sPreco = l.p == null || precos.length < 2 ? 0.3 : 1 - pos(l.p) / (precos.length - 1);
     const dd = dias(l.dt);
@@ -219,20 +261,28 @@ function filtrar() {
     dist: (a, b) => (a._km ?? big) - (b._km ?? big),
     preco: (a, b) => (a.p ?? big) - (b.p ?? big),
     desc: (a, b) => (b.d ?? -1) - (a.d ?? -1),
-    data: (a, b) => (a.st === 'aberto' ? '0' : a.dt || '9') < (b.st === 'aberto' ? '0' : b.dt || '9') ? -1 : 1,
+    data: (a, b) => (a.st === 'aberto' ? '0' : a.dt || '9').localeCompare(b.st === 'aberto' ? '0' : b.dt || '9'),
     ano: (a, b) => (b.ano ?? 0) - (a.ano ?? 0),
-  }[st.ordem];
-  // lotes sem cidade conhecida sempre depois dos que têm distância
-  out.sort(temLocal ? (a, b) => (a._km == null) - (b._km == null) || ord(a, b) : ord);
-  resultado = out; PAGINA = 60; desenhar();
+  }[pref.ordem] || ((a, b) => b._nota - a._nota);
+  out.sort(ref ? (a, b) => (a._km == null) - (b._km == null) || ord(a, b) : ord);
+  resultado = out; PAGINA = 60;
+  // resumo do que está sendo mostrado
+  const tipos = b.cats.length ? b.cats.join(', ') : 'todos os veículos';
+  let onde = 'em <b>todo o Brasil</b>';
+  if (b.gps) onde = `a até <b>${raio} km da sua localização</b> (perto de ${esc(b.cidade)}/${b.uf})`;
+  else if (soCidade) onde = `em <b>${esc(b.cidade)}/${b.uf}</b>`;
+  else if (b.cidade) onde = `a até <b>${raio} km de ${esc(b.cidade)}/${b.uf}</b>`;
+  else if (b.uf) onde = `em <b>todo o estado ${b.uf}</b> (todas as cidades)`;
+  $('mostrando').innerHTML = `Mostrando ${esc(tipos)} ${onde}${b.q ? ` com “${esc(b.q)}”` : ''}.`;
+  desenhar();
 }
 
 function cartao(l) {
   const dd = dias(l.dt);
   const quando = l.st === 'aberto' ? 'Aberto agora' : dd != null ? (dd === 0 ? 'Hoje' : dd === 1 ? 'Amanhã' : `Em ${dd} dias`) + ` (${l.dt.split('-').reverse().join('/')})` : 'Sem data';
   const tags = [];
-  if (l._km == null && st.lat != null && l.uf && l.uf === st.uf) tags.push('<span class="tag km">📍 no seu estado (cidade não informada)</span>');
   if (l._km != null) tags.push(`<span class="tag km">📍 ${l._km < 10 ? l._km.toFixed(1) : Math.round(l._km)} km</span>`);
+  else if (pontoReferencia()) tags.push('<span class="tag km">📍 cidade não informada</span>');
   if (l.d != null) tags.push(`<span class="tag boa">${l.d}% abaixo da avaliação</span>`);
   if (l.ano) tags.push(`<span class="tag">Ano ${l.ano}</span>`);
   if (l.km) tags.push(`<span class="tag">${l.km.toLocaleString('pt-BR')} km rodados</span>`);
@@ -253,42 +303,47 @@ function cartao(l) {
 function desenhar() {
   $('contagem').textContent = resultado.length.toLocaleString('pt-BR') + ' lotes encontrados';
   $('grade').innerHTML = resultado.length ? resultado.slice(0, PAGINA).map(cartao).join('')
-    : '<div class="vazio">Nenhum lote com esses filtros. Tente aumentar a distância ou marcar mais categorias.</div>';
+    : '<div class="vazio">Nenhum lote com esses filtros. Tente tirar a cidade (fica o estado inteiro), aumentar a distância ou marcar mais tipos.</div>';
   $('mais').hidden = resultado.length <= PAGINA;
 }
 
-let tmr; const refiltrar = () => { clearTimeout(tmr); tmr = setTimeout(() => { salvar(); filtrar(); }, 150); };
+// ------------------------------------------------------------------ eventos
 $('cats').onclick = e => {
   const c = e.target.dataset.c; if (!c) return;
-  if (c === 'Todos os veículos') st.cats = [];
-  else st.cats = st.cats.includes(c) ? st.cats.filter(x => x !== c) : [...st.cats, c];
-  desenharChips(); refiltrar();
+  if (c === 'Todos os veículos') form.cats = [];
+  else form.cats = form.cats.includes(c) ? form.cats.filter(x => x !== c) : [...form.cats, c];
+  desenharChips(); mudou();
 };
-$('sits').onclick = e => { const s = e.target.dataset.s; if (!s) return; st.sits = st.sits.includes(s) ? st.sits.filter(x => x !== s) : [...st.sits, s]; e.target.classList.toggle('on'); refiltrar(); };
-for (const id of ['q', 'pmax', 'anoMin']) $(id).oninput = refiltrar;
-for (const id of ['wDist', 'wDesc', 'wPreco', 'wData', 'wAno']) $(id).oninput = () => { st.w[id] = +$(id).value; refiltrar(); };
-$('raio').onchange = () => { st.raio = $('raio').value; refiltrar(); };
-$('semLocal').onchange = () => { st.semLocal = $('semLocal').checked; refiltrar(); };
-$('ordem').onchange = () => { st.ordem = $('ordem').value; refiltrar(); };
+$('sits').onclick = e => {
+  const s = e.target.dataset.s; if (!s) return;
+  form.sits = form.sits.includes(s) ? form.sits.filter(x => x !== s) : [...form.sits, s];
+  desenharChips(); mudou();
+};
+$('uf').onchange = () => { form.gps = null; preencherCidades($('uf').value, ''); mudou(); };
+$('cidade').onchange = () => { form.gps = null; mudou(); };
+for (const id of ['raio', 'semLocal']) $(id).addEventListener('change', mudou);
+for (const id of ['q', 'pmax', 'anoMin']) {
+  $(id).addEventListener('input', mudou);
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') buscar(); });
+}
+$('buscar').onclick = buscar;
+$('limpar').onclick = () => { formParaTela(PADRAO); buscar(); };
+for (const id of ['wDist', 'wDesc', 'wPreco', 'wData', 'wAno']) $(id).oninput = () => { pref.w[id] = +$(id).value; salvar(); filtrar(); };
+$('ordem').onchange = () => { pref.ordem = $('ordem').value; salvar(); filtrar(); };
 $('mais').onclick = () => { PAGINA += 60; desenhar(); };
 $('gps').onclick = () => {
-  if (!navigator.geolocation) return alert('Seu navegador não permite localização. Escolha a cidade na lista.');
-  $('ondeEstou').textContent = 'Pegando sua localização…';
+  if (!navigator.geolocation) return alert('Seu navegador não permite localização. Escolha o estado e a cidade.');
+  $('gps').textContent = '📍 Pegando localização…';
   navigator.geolocation.getCurrentPosition(p => {
-    st.lat = p.coords.latitude; st.lon = p.coords.longitude;
-    let melhor = null, dm = 1e9;  // cidade mais próxima: nome e estado
-    for (const [uf, l] of Object.entries(CIDADES)) for (const [n, la, lo] of l) { const d = km(st.lat, st.lon, la, lo); if (d < dm) { dm = d; melhor = n + '/' + uf; st.uf = uf; st.cidade = n; } }
-    st.nomeLocal = 'sua localização (perto de ' + melhor + ')'; mostrarLocal(); refiltrar();
-  }, () => { $('ondeEstou').textContent = 'Não consegui sua localização. Escolha a cidade na lista.'; }, {timeout: 15000});
-};
-$('uf').onchange = () => {
-  const uf = $('uf').value, c = $('cidade');
-  c.innerHTML = '<option value="">Cidade</option>' + (CIDADES[uf] || []).map((x, i) => `<option value="${i}">${esc(x[0])}</option>`).join('');
-  c.disabled = !uf;
-};
-$('cidade').onchange = () => {
-  const x = (CIDADES[$('uf').value] || [])[$('cidade').value]; if (!x) return;
-  st.lat = x[1]; st.lon = x[2]; st.uf = $('uf').value; st.cidade = x[0]; st.nomeLocal = x[0] + '/' + $('uf').value; mostrarLocal(); refiltrar();
+    const lat = p.coords.latitude, lon = p.coords.longitude;
+    let uf0 = '', cid0 = '', dm = 1e9;
+    for (const [uf, l] of Object.entries(CIDADES)) for (const [n, la, lo] of l) { const d = km(lat, lon, la, lo); if (d < dm) { dm = d; uf0 = uf; cid0 = n; } }
+    $('uf').value = uf0; preencherCidades(uf0, cid0);
+    if ($('raio').value === 'cidade') $('raio').value = '50';
+    form.gps = {lat, lon};
+    $('gps').textContent = '📍 Usar minha localização';
+    buscar();
+  }, () => { $('gps').textContent = '📍 Usar minha localização'; alert('Não consegui sua localização. Escolha o estado e a cidade.'); }, {timeout: 15000});
 };
 
 Promise.all([fetch('lotes.json').then(r => r.json()), fetch('cidades.json').then(r => r.json())]).then(([d, c]) => {
@@ -296,7 +351,9 @@ Promise.all([fetch('lotes.json').then(r => r.json()), fetch('cidades.json').then
   $('uf').innerHTML += Object.keys(c).sort().map(u => `<option>${u}</option>`).join('');
   const at = d.atualizado ? new Date(d.atualizado).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'}) : '?';
   $('sub').textContent = `${DADOS.length.toLocaleString('pt-BR')} lotes ativos de ${d.total_sites} sites de leiloeiros · atualizado em ${at}`;
-  montarFiltros(); filtrar();
+  for (const k of ['wDist', 'wDesc', 'wPreco', 'wData', 'wAno']) if (pref.w[k] != null) $(k).value = pref.w[k];
+  $('ordem').value = pref.ordem;
+  formParaTela(busca); filtrar();
 }).catch(e => { $('sub').textContent = 'Erro ao carregar os dados: ' + e; });
 </script>
 </body>
